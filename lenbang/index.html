@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ai lên bảng?</title>
+<meta name="description" content="Trang gọi tên và bốc thăm ngẫu nhiên học sinh trong lớp bằng 10 trò chơi hoạt hình: đua vịt, UFO bắt cóc, tinh tinh leo cây, câu cá, khủng long rượt, bom chuyền tay, máy gắp thú, bắn khinh khí cầu, vòng quay may mắn, hộp quà bí mật. Giáo viên nhập danh sách lớp, chọn trò và bấm bắt đầu để chọn một bạn. Còn gọi là random name picker, vòng quay tên, duck race.">
+<link rel="icon" href="assets/img/duck0.webp">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<main id="nha">
+  <header class="dau">
+    <h1>Ai lên bảng?</h1>
+    <div class="dau-phai">
+      <label class="chon-lop"><span class="an">Lớp</span><select id="chonLop"></select></label>
+      <button class="nut" id="moLop">Danh sách lớp</button>
+      <button class="nut tron" id="tieng1" aria-label="Bật tắt âm thanh"></button>
+      <button class="nut tron" id="toan1" aria-label="Toàn màn hình"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    </div>
+  </header>
+
+  <section class="tuy" aria-label="Cách bốc">
+    <p id="con"></p>
+    <div class="doan" id="cheDo" role="group" aria-label="Mục đích">
+      <button data-v="bai">Trả bài</button><button data-v="may">Bốc thăm may mắn</button>
+    </div>
+    <div class="doan" id="nhip" role="group" aria-label="Tốc độ">
+      <button data-v="0.6">Nhanh</button><button data-v="1">Vừa</button><button data-v="1.5">Hồi hộp</button>
+    </div>
+    <label class="gat"><input type="checkbox" id="khongLap"><i></i>Không gọi lại bạn đã gọi</label>
+  </section>
+
+  <section id="luoi" aria-label="Chọn trò chơi"></section>
+</main>
+
+<div id="choi" hidden>
+  <canvas id="san"></canvas>
+  <div class="hud">
+    <button class="nut" id="ve"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Đổi trò</button>
+    <span class="ten-tro" id="tenTro"></span>
+    <span class="gian"></span>
+    <button class="nut tron" id="tieng2" aria-label="Bật tắt âm thanh"></button>
+    <button class="nut tron" id="toan2" aria-label="Toàn màn hình"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+  </div>
+  <div id="bang">
+    <button id="batDau">Bắt đầu</button>
+    <div class="doan dam" id="dich" role="group" aria-label="Ai được gọi"><button data-v="0">Gọi bạn về nhất</button><button data-v="1">Gọi bạn về chót</button></div>
+  </div>
+  <p id="xoay">Xoay ngang điện thoại để xem to hơn</p>
+  <div id="tai"><div><b>Đang tải hình</b><i><u></u></i></div></div>
+</div>
+
+<div id="kq" hidden role="dialog" aria-modal="true" aria-labelledby="kqTen">
+  <div class="tia"></div>
+  <canvas id="giay"></canvas>
+  <div class="kq-than">
+    <div class="ruy"><img src="assets/img/ribbon.webp" alt=""><span id="kqRuy"></span></div>
+    <div class="kq-hinh"><img id="kqCup" src="assets/img/cup.webp" alt=""><img id="kqKid" alt=""></div>
+    <h2 id="kqTen"></h2>
+    <p id="kqLy"></p>
+    <div class="kq-nut">
+      <button class="to" id="kqTiep">Gọi tiếp</button>
+      <button class="nut" id="kqVang">Bạn này vắng, bốc lại</button>
+      <button class="nut" id="kqVe">Đổi trò</button>
+    </div>
+  </div>
+</div>
+
+<dialog id="hopLop" aria-labelledby="hlTua">
+  <div class="hl-dau"><h2 id="hlTua">Danh sách lớp</h2><button class="nut tron" id="dongLop" aria-label="Đóng"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="hl-than">
+    <div class="hl-lop" id="dsLop"></div>
+    <div class="hl-phai">
+      <div class="hl-tren"><input id="tenLop" aria-label="Tên lớp" maxlength="30"><button class="nut" id="vongMoi">Bắt đầu vòng mới</button><button class="nut do" id="xoaLop">Xoá lớp</button></div>
+      <div class="hl-them">
+        <textarea id="dan" rows="3" placeholder="Dán danh sách vào đây, mỗi dòng một bạn"></textarea>
+        <div><button class="nut chinh" id="themDan">Thêm vào lớp này</button><button class="nut" id="moExcel">Nhập từ Excel</button><input type="file" id="tepExcel" accept=".xlsx,.xls,.csv" hidden></div>
+      </div>
+      <p class="hl-bao" id="bao" role="status"></p>
+      <div class="hl-ds" id="dsHs"></div>
+    </div>
+  </div>
+</dialog>
+
+<script src="js/san.js"></script>
+<script src="js/lop.js"></script>
+<script src="js/tro/vit.js"></script>
+<script src="js/tro/ufo.js"></script>
+<script src="js/tro/khi.js"></script>
+<script src="js/tro/cauca.js"></script>
+<script src="js/tro/khunglong.js"></script>
+<script src="js/tro/bom.js"></script>
+<script src="js/tro/gapthu.js"></script>
+<script src="js/tro/khinhkhicau.js"></script>
+<script src="js/tro/vongquay.js"></script>
+<script src="js/tro/hopqua.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
