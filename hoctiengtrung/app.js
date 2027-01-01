@@ -17,7 +17,7 @@ const KEY='hoc-tieng-trung',OPT='hoc-tieng-trung-opt';
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const blank=()=>({v:1,ep:0,L:{},T:{},W:{},C:{},D:{}});
 let S={...blank(),...ls.get(KEY)};
-const opt={py:1,vi:1,me:1,rate:.8,voice:'',...ls.get(OPT)};
+const opt={py:1,vi:1,me:1,anim:calm?0:1,bw:1,paint:0,rate:.8,voice:'',...ls.get(OPT)};
 const newer=(a,b,t)=>{for(const k in b)if(!a[k]||t(b[k])>t(a[k]))a[k]=b[k]};
 function merge(o){
   if(!o||o.v!==1)return;o={...blank(),...JSON.parse(JSON.stringify(o))};
@@ -87,32 +87,55 @@ function dir(m){const a=m[0],b=m.at(-1),x=b[0]-a[0],y=b[1]-a[1],ch=Math.hypot(x,
 function writer(el,c,o={}){const w=el.clientWidth||300;return HanziWriter.create(el,c,{width:w,height:w,padding:w*.06,charDataLoader:(x,ok)=>ok(ST[x]),strokeColor:'#121a3d',outlineColor:'#d3daf3',drawingColor:'#1f3fc4',highlightColor:'#d32a17',radicalColor:null,drawingWidth:Math.max(16,w*.05)*(w>300?1:1),strokeAnimationSpeed:calm?6:1,delayBetweenStrokes:calm?0:260,...o})}
 const fit=(el,ws)=>{let w=el.clientWidth;const ro=new ResizeObserver(()=>{const n=el.clientWidth;if(!n||Math.abs(n-w)<3)return;w=n;ws().forEach(x=>x?.updateDimensions({width:n,height:n,padding:n*.06}))});ro.observe(el);clean.push(()=>ro.disconnect())};
 
+/* ---------- bút vẽ kiểu paint ---------- */
+const TOOL=`<div class="tool" aria-label="Dụng cụ vẽ">${['Nét mảnh','Nét vừa','Nét đậm'].map((l,k)=>`<button data-bw="${k}" aria-label="${l}"><i style="width:${8+k*7}px;height:${8+k*7}px"></i></button>`).join('')}<button class="un">Xóa nét cuối</button><button class="cl">Xóa hết</button><button class="mo">Nét mờ</button></div>`;
+function brush(cv,bar){
+  const g=cv.getContext('2d'),W=[.018,.034,.056];let ink=[],cur=null;
+  const seg=(s,k)=>{const a=s.p[Math.max(0,k-1)],b=s.p[k],z=s.p[Math.max(0,k-2)];g.strokeStyle='#1f3fc4';g.lineCap=g.lineJoin='round';g.lineWidth=W[s.w]*(.45+b[2]);g.beginPath();g.moveTo((z[0]+a[0])/2,(z[1]+a[1])/2);g.quadraticCurveTo(a[0],a[1],(a[0]+b[0])/2,(a[1]+b[1])/2);g.stroke()};
+  const tail=s=>{const a=s.p.at(-2)||s.p[0],b=s.p.at(-1);g.lineWidth=W[s.w]*(.45+b[2]);g.beginPath();g.moveTo((a[0]+b[0])/2,(a[1]+b[1])/2);g.lineTo(b[0],b[1]);g.stroke()};
+  const all=()=>{g.clearRect(0,0,1,1);for(const s of ink){s.p.forEach((_,k)=>seg(s,k));tail(s)}};
+  const size=()=>{const w=cv.parentNode.clientWidth,r=Math.min(3,devicePixelRatio||1);if(!w)return;cv.width=cv.height=Math.round(w*r);g.setTransform(cv.width,0,0,cv.width,0,0);all()};
+  const pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height,e.pointerType==='pen'?e.pressure||.5:.6]};
+  cv.onpointerdown=e=>{if(e.button)return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch{}cur={w:opt.bw,p:[pt(e)]};ink.push(cur);seg(cur,0);tail(cur)};
+  cv.onpointermove=e=>{if(!cur)return;const l=e.getCoalescedEvents?.();for(const c of l?.length?l:[e]){cur.p.push(pt(c));seg(cur,cur.p.length-1)}};
+  cv.onpointerup=cv.onpointercancel=()=>{if(cur)tail(cur);cur=null};
+  const mark=()=>$$('[data-bw]',bar).forEach(b=>b.setAttribute('aria-pressed',+b.dataset.bw===opt.bw));
+  $$('[data-bw]',bar).forEach(b=>b.onclick=()=>{opt.bw=+b.dataset.bw;ls.set(OPT,opt);mark()});
+  $('.un',bar).onclick=()=>{ink.pop();all()};const clear=()=>{ink=[];all()};$('.cl',bar).onclick=clear;
+  const ro=new ResizeObserver(size);ro.observe(cv.parentNode);clean.push(()=>ro.disconnect());mark();size();
+  return{clear,size,used:()=>ink.length>0}
+}
+/* hình động viết lặp lại, live() trả false thì dừng */
+async function loop(w,live){while(live()){await w.animateCharacter();await new Promise(r=>setTimeout(r,1100))}}
+const anT=()=>opt.anim?'Tắt hình động':'Bật hình động';
+const setAn=()=>{opt.anim=opt.anim?0:1;ls.set(OPT,opt)};
+
 /* ---------- bảng luyện viết ---------- */
 async function pad(el,list,{after,ready}={}){
   el.innerHTML='<p class="mute">Đang tải nét chữ…</p>';
   try{await strokes()}catch{el.innerHTML='<p>Chưa tải được nét chữ. <button>Tải lại</button></p>';$('button',el).onclick=()=>pad(el,list,{after,ready});return}
   if(!el.isConnected)return;
   el.innerHTML=`<div class="pad"><div class="strip" aria-label="Chọn chữ">${list.map((x,i)=>`<button lang="zh-CN" data-i="${i}">${x.c}</button>`).join('')}</div>
-  <div class="seg"><button data-m="xem">1. Xem mẫu</button><button data-m="to">2. Tô theo nét mờ</button><button data-m="viet">3. Tự viết</button><button data-m="tudo">Viết tự do</button></div>
-  <div class="two"><div class="smp"><h3>Chữ mẫu</h3><div class="mi">${GRID}<div class="w"></div><div class="cov" hidden>Đang ẩn mẫu để bạn tự nhớ</div></div><div class="inf"></div><div class="th"></div></div>
-  <div class="mine"><h3>Bạn viết ở đây</h3><div class="mi">${GRID}<div class="w"></div><canvas hidden></canvas></div><p class="msg" role="status"></p><div class="row"><button class="re">Viết lại</button><button class="un" hidden>Xóa nét cuối</button><button class="nx pri">Chữ tiếp theo</button></div></div></div></div>`;
+  <div class="seg"><button data-m="xem">1. Xem mẫu</button><button data-m="to">2. Tô theo nét mờ</button><button data-m="viet">3. Tự viết, chấm từng nét</button><button data-m="tudo">${IC.pen}Viết kiểu paint</button></div>
+  <div class="two"><div class="smp"><div class="hd"><h3>Chữ mẫu</h3><button class="an" hidden></button></div><div class="mi">${GRID}<div class="w"></div><div class="cov" hidden>Đang ẩn mẫu để bạn tự nhớ</div></div><div class="inf"></div><div class="th"></div></div>
+  <div class="mine"><h3>Bạn viết ở đây</h3><div class="mi">${GRID}<div class="w"></div><canvas hidden></canvas></div>${TOOL}<p class="msg" role="status"></p><div class="row"><button class="re">Viết lại</button><button class="nx pri">Chữ tiếp theo</button></div></div></div></div>`;
   const q=s=>$(s,el),msg=(t,k='')=>{q('.msg').textContent=t;q('.msg').className='msg '+k};
-  const sEl=q('.smp .w'),mEl=q('.mine .w'),cv=q('canvas'),cov=q('.cov');let i=0,mode='xem',smp,me,turn=0,ink=[];
+  const sEl=q('.smp .w'),mEl=q('.mine .w'),cv=q('canvas'),cov=q('.cov');let i=0,mode='xem',smp,me,turn=0,mo=true;const pen=brush(cv,q('.tool'));
   const C=()=>list[i],n=()=>ST[C().c].strokes.length;
   fit(sEl,()=>[smp]);fit(mEl,()=>[me]);
   const marks=()=>{$$('.strip button',el).forEach((b,k)=>{b.setAttribute('aria-pressed',k===i);b.classList.toggle('ok',!!S.W[list[k].c])});$$('.seg button',el).forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mode))};
   function open(k){i=k;const x=C();
     q('.inf').innerHTML=`<b>${x.p} <span style="color:var(--red)">${x.r}</span></b>${x.hv?`<span>Hán Việt: ${esc(x.hv)}</span>`:''}${x.w&&x.w!==x.c?`<span>Trong từ <span class="hz" lang="zh-CN" style="font-size:20px">${x.w}</span></span>`:''}<span class="mute">${esc(x.m||'')}</span><span class="mute">${n()} nét</span><div style="margin-top:6px">${sayB(x.w||x.c)}</div>`;
     q('.th').innerHTML=ST[x.c].strokes.map((_,k)=>thumb(x.c,k,k)).join('');
-    if(!smp){smp=writer(sEl,x.c,{showOutline:true});me=writer(mEl,x.c,{showCharacter:false,showOutline:true});go('xem')}
-    else Promise.all([smp.setCharacter(x.c),me.setCharacter(x.c)]).then(()=>go('xem'));
+    if(!smp){smp=writer(sEl,x.c,{showOutline:true});me=writer(mEl,x.c,{showCharacter:false,showOutline:true});go(mode)}
+    else Promise.all([smp.setCharacter(x.c),me.setCharacter(x.c)]).then(()=>go(mode==='tudo'?'tudo':'xem'));
   }
-  function go(m){mode=m;turn++;const t=turn;me.cancelQuiz();me.hideCharacter({duration:0});ink=[];cv.hidden=m!=='tudo';q('.un').hidden=m!=='tudo';cov.hidden=m!=='viet';marks();
+  function go(m){mode=m;turn++;const t=turn;me.cancelQuiz();me.hideCharacter({duration:0});pen.clear();cv.hidden=q('.tool').hidden=q('.an').hidden=m!=='tudo';q('.re').hidden=m==='tudo';cov.hidden=m!=='viet';marks();
     const N=n(),M=ST[C().c].medians;
     if(m==='xem'){me.showOutline({duration:0});msg('Nhìn thứ tự từng nét của chữ mẫu.');smp.hideCharacter({duration:0});
       smp.animateCharacter({onComplete:()=>{if(t===turn)go('to')}});return}
     if(m!=='viet')smp.showCharacter({duration:0});
-    if(m==='tudo'){me.showOutline({duration:0});size();msg('Viết thoải mái bằng chuột, ngón tay hoặc bút. Phần này không chấm.');return}
+    if(m==='tudo'){pen.size();faint();anim();msg('Quẹt thoải mái, không chấm. Nhìn chữ mẫu bên cạnh để đối chiếu.');return}
     m==='to'?me.showOutline({duration:0}):me.hideOutline({duration:0});
     const tell=k=>m==='to'?`Nét ${k+1} trên ${N}: ${dir(M[k])}.`:`Nét ${k+1} trên ${N}.`;
     msg((m==='viet'?'Viết lại chữ này theo trí nhớ. ':'Đến lượt bạn. ')+tell(0));
@@ -125,15 +148,9 @@ async function pad(el,list,{after,ready}={}){
         msg(d.totalMistakes?`Xong, sai ${d.totalMistakes} lần. Viết lại một lượt nữa cho chắc tay.`:'Đúng hết, không sai nét nào.','yes');
         if(list.every(x=>S.W[x.c]))after?.()}});
   }
-  /* viết tự do */
-  const g=cv.getContext('2d');
-  function size(){const r=Math.min(3,devicePixelRatio||1),w=cv.parentNode.clientWidth;cv.width=cv.height=w*r;g.setTransform(w*r,0,0,w*r,0,0);paint()}
-  function paint(){g.clearRect(0,0,1,1);g.strokeStyle='#1f3fc4';g.lineCap=g.lineJoin='round';for(const s of ink)for(let k=0;k<s.length;k++){const a=s[Math.max(0,k-1)],b=s[k];g.lineWidth=.03*(.5+b[2]);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()}}
-  const pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height,e.pointerType==='pen'?e.pressure||.5:.6]};let dn=false;
-  cv.onpointerdown=e=>{dn=true;try{cv.setPointerCapture(e.pointerId)}catch{}ink.push([pt(e)]);paint()};
-  cv.onpointermove=e=>{if(!dn)return;for(const c of e.getCoalescedEvents?.()||[e])ink.at(-1).push(pt(c));paint()};
-  cv.onpointerup=cv.onpointercancel=()=>{dn=false};
-  q('.un').onclick=()=>{ink.pop();paint()};
+  const faint=()=>{mo?me.showOutline({duration:0}):me.hideOutline({duration:0});q('.mo').setAttribute('aria-pressed',mo)};
+  function anim(){const t=++turn;q('.an').textContent=anT();smp.showCharacter({duration:0});if(opt.anim)loop(smp,()=>t===turn&&el.isConnected)}
+  q('.mo').onclick=()=>{mo=!mo;faint()};q('.an').onclick=()=>{setAn();anim()};
   q('.re').onclick=()=>go(mode==='xem'?'to':mode);
   q('.nx').onclick=()=>open((i+1)%list.length);if(list.length<2)q('.nx').hidden=true;
   q('.seg').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.m)};
@@ -157,7 +174,7 @@ const Q={
   cloze:c=>{let s='';c.t.forEach((t,i)=>{if(i===c.i)s+=`<span class="gap">?</span>`;if(!(i>=c.i&&i<c.i+1))s+=t[0]});
     return{k:'Điền từ',ask:'Điền từ còn thiếu',stem:`<span class="cl" lang="zh-CN">${s}</span><span class="mute" style="display:block;font-size:16px;font-weight:500">${c.v}</span>`,o:opts([c.a,1],c.b.map(x=>[x,0])).map(x=>[hzS(x[0]),!!x[1]]),ex:`<div>${tok(c.t)}</div>`,say2:txt(c.t)}},
   order:e=>({k:'Sắp xếp câu',ask:'Sắp xếp thành câu đúng',stem:esc(e.v),parts:e.t.filter(x=>x.length>1).map(x=>x[0]),end:e.t.at(-1)[0],ex:`<div><p>Câu mẫu:</p>${tok(e.t)}</div>`,say2:txt(e.t)}),
-  write:x=>({k:'Viết chữ',ask:'Viết chữ này, không có nét mờ',stem:`<b style="color:var(--blue)">${x.p}</b> <b style="color:var(--red)">${x.r}</b><span style="display:block;font-size:17px;font-weight:500">${x.w&&x.w!==x.c?`Chữ trong từ ${[...x.w].map(c=>c===x.c?'＿':c).join('')}, nghĩa là “${esc(x.m)}”`:`Nghĩa là “${esc(x.m)}”`}${x.hv?`. Hán Việt: ${esc(x.hv)}`:''}</span>`,pen:x.c,ex:`<div>${hzS(x.c)}</div>`}),
+  write:x=>({k:'Viết chữ',ask:'Viết chữ này',stem:`<b style="color:var(--blue)">${x.p}</b> <b style="color:var(--red)">${x.r}</b><span style="display:block;font-size:17px;font-weight:500">${x.w&&x.w!==x.c?`Chữ trong từ ${[...x.w].map(c=>c===x.c?'＿':c).join('')}, nghĩa là “${esc(x.m)}”`:`Nghĩa là “${esc(x.m)}”`}${x.hv?`. Hán Việt: ${esc(x.hv)}`:''}</span>`,pen:x.c,ex:`<div>${hzS(x.c)}</div>`}),
   text:(l,q)=>({k:'Đọc hiểu',ask:'Đọc đoạn văn rồi trả lời',stem:`<div style="font-weight:400;max-height:320px;overflow:auto">${tok(l.r.t)}</div><span style="display:block;margin-top:14px">${q.q}</span>`,o:opts([q.a,1],q.b.map(x=>[x,0])).map(x=>[han(x[0][0])?hzS(x[0]):x[0],!!x[1]]),ex:`<p>${l.r.v}</p>`})
 };
 const sortable=l=>[...l.v.map(v=>v.e),...l.g.flatMap(g=>g.e)].filter(e=>{const n=e.t.filter(x=>x.length>1);return n.length>3&&n.length<9&&/^[。？！]$/.test(e.t.at(-1)[0])&&e.t.slice(0,-1).every(x=>x.length>1)});
@@ -194,11 +211,27 @@ function quiz(el,qs,{test,done}){
       bd.onclick=e=>{if(fin)return;const b=e.target.closest('[data-a],[data-r]');if(!b)return;b.dataset.a?a.push(+b.dataset.a):a=a.filter(k=>k!=b.dataset.r);draw()};
       key=e=>{if(e.key==='Enter'){e.preventDefault();chk()}};draw()}
     else{key=null;bd.innerHTML='<p class="mute">Đang tải nét chữ…</p>';
-      strokes().then(()=>{if(!bd.isConnected)return;bd.innerHTML=`<div class="mi" style="max-width:380px;box-shadow:0 0 0 2px #d32a17">${GRID}<div class="w"></div></div><p class="msg" role="status">Sai ba lần ở một nét thì hiện gợi ý.</p><button class="sk1">Không nhớ, bỏ qua</button>`;
-        const w=writer($('.w',bd),q.pen,{showCharacter:false,showOutline:false}),n=ST[q.pen].strokes.length,m=$('.msg',bd);clean.push(()=>w.cancelQuiz());
+      requestAnimationFrame(()=>scrollTo({top:el.getBoundingClientRect().top+scrollY-76}));
+      strokes().then(()=>{if(!bd.isConnected)return;let un=()=>{};clean.push(()=>un());
+       const seg=()=>`<div class="seg" style="margin-bottom:16px"><button data-k="0" aria-pressed="${!opt.paint}">Chấm từng nét</button><button data-k="1" aria-pressed="${!!opt.paint}">${IC.pen}Viết kiểu paint</button></div>`;
+       const sw=()=>$$('[data-k]',bd).forEach(b=>b.onclick=()=>{if(fin||+b.dataset.k===opt.paint)return;opt.paint=+b.dataset.k;ls.set(OPT,opt);un();opt.paint?free():strict()});
+       const strict=()=>{bd.innerHTML=seg()+`<div class="mi" style="max-width:380px;box-shadow:0 0 0 2px #d32a17">${GRID}<div class="w"></div></div><p class="msg" role="status">Sai ba lần ở một nét thì hiện gợi ý.</p><button class="sk1">Không nhớ, bỏ qua</button>`;sw();
+        const w=writer($('.w',bd),q.pen,{showCharacter:false,showOutline:false}),n=ST[q.pen].strokes.length,m=$('.msg',bd);un=()=>w.cancelQuiz();
         w.quiz({leniency:1.2,showHintAfterMisses:3,onMistake:()=>{m.textContent='Chưa đúng nét, thử lại.';m.className='msg no'},onCorrectStroke:d=>{m.textContent=d.strokesRemaining?`Còn ${d.strokesRemaining} nét.`:'';m.className='msg yes'},
           onComplete:d=>{const ok=d.totalMistakes<=Math.max(2,Math.ceil(n/3));if(ok){S.W[q.pen]=Date.now()}$('.sk1',bd).hidden=true;m.textContent=`Viết xong, sai ${d.totalMistakes} lần.`;end(ok)}});
-        $('.sk1',bd).onclick=()=>{w.cancelQuiz();w.showCharacter();$('.sk1',bd).hidden=true;m.textContent='';end(false)}},()=>{bd.innerHTML='<p>Chưa tải được nét chữ, câu này không tính điểm.</p><button>Câu tiếp theo</button>';$('button',bd).onclick=()=>{i++;show()}})}
+        $('.sk1',bd).onclick=()=>{w.cancelQuiz();w.showCharacter();$('.sk1',bd).hidden=true;m.textContent='';end(false)}};
+       const free=()=>{let an=test?0:opt.anim,t=0,live=true,mo=false;
+        bd.innerHTML=seg()+`<div class="pq"><div><div class="mi">${GRID}<div class="w"></div><canvas></canvas></div>${TOOL}</div><div class="sp"><button class="an"></button><div class="mi">${GRID}<div class="w"></div><div class="cov">Mẫu đang ẩn</div></div></div></div><p class="msg" role="status"></p><div class="row ck2"><button class="pri dn">Viết xong, đối chiếu</button><button class="sk1">Không nhớ, bỏ qua</button></div>`;sw();
+        const me=writer($('.pq .w',bd),q.pen,{showCharacter:false,showOutline:false}),sm=writer($('.sp .w',bd),q.pen,{showOutline:true}),pen=brush($('canvas',bd),$('.tool',bd)),m=$('.msg',bd);
+        const draw=(show)=>{const k=++t;$('.an',bd).textContent=an?'Tắt hình động':'Bật hình động';$('.sp .cov',bd).hidden=!!(an||show);sm.showCharacter({duration:0});if(an)loop(sm,()=>live&&k===t&&bd.isConnected)};
+        let seen=false;un=()=>{live=false};$('.an',bd).onclick=()=>{an=an?0:1;if(!test){opt.anim=an;ls.set(OPT,opt)}draw(seen)};
+        $('.mo',bd).setAttribute('aria-pressed',false);$('.mo',bd).onclick=()=>{mo=!mo;mo?me.showOutline({duration:0}):me.hideOutline({duration:0});$('.mo',bd).setAttribute('aria-pressed',mo)};
+        $('.sk1',bd).onclick=()=>{seen=true;draw(1);$('.ck2',bd).hidden=true;end(false)};
+        $('.dn',bd).onclick=()=>{if(!pen.used()){m.textContent='Bạn chưa viết gì.';m.className='msg no';return}seen=true;draw(1);m.className='msg';m.textContent='So với mẫu, bạn viết đúng chưa?';
+          $('.ck2',bd).innerHTML='<button class="pri y">Đúng</button><button class="n">Chưa đúng</button>';
+          const z=ok=>{$('.ck2',bd).hidden=true;m.textContent='';if(ok)S.W[q.pen]=Date.now();end(ok)};$('.y',bd).onclick=()=>z(true);$('.n',bd).onclick=()=>z(false)};
+        draw()};
+       opt.paint?free():strict()},()=>{bd.innerHTML='<p>Chưa tải được nét chữ, câu này không tính điểm.</p><button>Câu tiếp theo</button>';$('button',bd).onclick=()=>{i++;show()}})}
   }
   function finish(){const ok=out.filter(x=>x.ok).length,sc=out.length?ok/out.length*10:0,g={};out.forEach(x=>{(g[x.q.k]??=[0,0])[1]++;if(x.ok)g[x.q.k][0]++});
     const bad=out.filter(x=>!x.ok);

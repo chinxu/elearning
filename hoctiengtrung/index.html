@@ -80,12 +80,14 @@ label{font-weight:600;font-size:15px}select,input[type=search],input[type=text]{
 .foot{margin-top:36px;padding-top:20px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 /* viết */
 .pad{display:grid;gap:18px}.strip{display:flex;gap:8px;flex-wrap:wrap}.strip button{font:400 27px/1 var(--hz);width:52px;height:52px;padding:0;position:relative}.strip [aria-pressed=true]{background:var(--field);color:#fff}.strip .ok::after{content:'';position:absolute;right:5px;top:5px;width:9px;height:9px;border-radius:50%;background:var(--ok)}
-.two{--p:min(460px,max(300px,64vh));display:grid;grid-template-columns:minmax(0,300px) minmax(0,var(--p));gap:clamp(18px,4vw,52px);align-items:start}.two h3{margin-bottom:10px}
+.two{--p:min(460px,max(300px,64vh));display:grid;grid-template-columns:minmax(0,300px) minmax(0,var(--p));gap:clamp(18px,4vw,52px);align-items:start}.two h3{margin-bottom:10px}.smp .hd{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:10px;min-height:40px}.smp .hd h3{margin:0}.mine h3{min-height:40px;display:flex;align-items:center}.an{min-height:40px;padding:8px 14px;font-size:14px}.mi>canvas{cursor:crosshair;touch-action:none}
+.tool{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.tool button{padding:9px 14px;font-size:15px}.tool [data-bw]{width:44px;padding:0}.tool i{background:currentColor;border-radius:50%}.tool [aria-pressed=true]{background:var(--field);color:#fff}
+.pq{display:grid;grid-template-columns:minmax(0,min(400px,56vh)) minmax(0,210px);gap:24px;align-items:start}.pq .mi{box-shadow:0 0 0 2px #d32a17}.pq .sp .an{margin-bottom:12px;width:100%}.mi .cov{position:absolute;inset:0;background:#fff;color:#121a3d;display:grid;place-items:center;text-align:center;padding:8px;font-size:15px}
 .two .mi{box-shadow:0 0 0 2px #d32a17}.smp .inf{margin-top:14px;display:grid;gap:2px}.smp .inf b{font-size:22px}.smp .mi .cov{position:absolute;inset:0;background:#fff;color:#121a3d;display:grid;place-items:center;text-align:center;padding:12px;font-size:15px}
 .msg{min-height:52px;padding:12px 0 0;font-weight:600}.msg.no{color:var(--red)}.msg.yes{color:var(--ok)}
 .th{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.th svg{width:46px;height:46px;background:#fff;border-radius:4px;box-shadow:0 0 0 1px #cfd8f7}
 .seg{display:flex;flex-wrap:wrap;gap:8px}.seg [aria-pressed=true]{background:var(--field);color:#fff}
-@media(max-width:640px){.strip{flex-wrap:nowrap;overflow-x:auto;padding:2px}.strip button{flex:none}.tabs button{padding:10px 12px;font-size:15px}.two{grid-template-columns:minmax(0,1fr)}.smp{display:grid;grid-template-columns:116px minmax(0,1fr);gap:0 16px;align-items:start}.smp h3{grid-column:1/-1}.smp .inf{margin:0}.smp .th{grid-column:1/-1;flex-wrap:nowrap;overflow-x:auto;padding:2px}.smp .th svg{flex:none}.smp .mi .cov{font-size:12px;padding:4px}}
+@media(max-width:640px){.strip{flex-wrap:nowrap;overflow-x:auto;padding:2px}.strip button{flex:none}.tabs button{padding:10px 12px;font-size:15px}.two{grid-template-columns:minmax(0,1fr)}.smp{display:grid;grid-template-columns:116px minmax(0,1fr);gap:0 16px;align-items:start}.smp .hd{grid-column:1/-1}.pq{grid-template-columns:minmax(0,1fr);gap:14px}.pq .sp{order:-1;display:grid;grid-template-columns:116px minmax(0,1fr);gap:14px;align-items:center}.pq .sp .an{order:1;margin:0;width:auto;justify-self:start}.smp .inf{margin:0}.smp .th{grid-column:1/-1;flex-wrap:nowrap;overflow-x:auto;padding:2px}.smp .th svg{flex:none}.smp .mi .cov{font-size:12px;padding:4px}}
 /* làm bài */
 .qz{max-width:720px}.bar{height:10px;border-radius:5px;background:var(--tint);overflow:hidden;margin:8px 0 26px}.bar i{display:block;height:100%;background:var(--redbg);border-radius:5px}
 .ask{font-weight:600;color:var(--mute);margin-bottom:10px}.stem{font-size:22px;font-weight:700;margin-bottom:20px}.stem .hz{font-size:52px;line-height:1.25;display:block}.stem .cl{font:400 29px/1.7 var(--hz)}.stem .gap{display:inline-block;min-width:74px;border-bottom:3px solid var(--red);text-align:center}
@@ -110,5 +112,5 @@ label{font-weight:600;font-size:15px}select,input[type=search],input[type=text]{
 <div class="row"><button id="wipe">Xóa tiến độ, học lại từ đầu</button><button id="setx" class="pri">Đóng</button></div></div></div>
 <div id="toast" role="status" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.7.3/dist/hanzi-writer.min.js"></script>
-<script src="app.js?v=1"></script>
+<script src="app.js?v=2"></script>
 </body></html>
